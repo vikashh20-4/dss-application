@@ -1,0 +1,7 @@
+ flutter run -d chrome --web-hostname localhost --web-port 3000 --dart-define=API_BASE_URL=http://127.0.0.1:8000
+ flutter run -d chrome --web-hostname localhost --web-port 3000 --dart-define=API_BASE_URL=http://nashik-godavari-dss-backend.famsds.com/
+
+ flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://10.0.2.2:8000
+
+
+ flutter run -d chrome --web-hostname localhost --web-port 3000 --dart-define=API_BASE_URL=https://nashik-godavari-dss-backend.famsds.com --web-browser-flag="--disable-web-security" --web-browser-flag="--user-data-dir=C:\Users\vvika\AppData\Local\Temp\flutter_dev_chrome"

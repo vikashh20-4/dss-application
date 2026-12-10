@@ -1,0 +1,20 @@
+import '../core/network/get_request.dart';
+import '../models/api_result.dart';
+import '../models/geo_point.dart';
+
+/// Loads a GeoJSON layer from the backend (any FeatureCollection endpoint,
+/// e.g. the RTDAS roster or the forecasting-stations file). One small function
+/// over the shared network layer.
+Future<ApiResult> fetchGeoJsonLayer(String path) {
+  return getRequest(path);
+}
+
+/// Turns a GeoJSON FeatureCollection into a list of map points.
+List<GeoPoint> parseGeoPoints(dynamic data) {
+  if (data is! Map || data['features'] is! List) return const [];
+  final features = data['features'] as List;
+  return [
+    for (final f in features)
+      if (f is Map) ?GeoPoint.fromFeature(Map<String, dynamic>.from(f)),
+  ];
+}

@@ -11,14 +11,17 @@ import '../core/theme/app_colors.dart';
 import '../core/theme/app_dimens.dart';
 import '../core/theme/app_text_styles.dart';
 import '../models/geo_point.dart';
+import '../models/geo_shape.dart';
 import '../models/weather.dart';
 import '../services/geojson_service.dart';
 import '../services/vector_layer_support.dart';
 import '../services/weather_service.dart';
 import '../widgets/app_screen_header.dart';
 import '../widgets/basemap_selector.dart';
+import '../widgets/geo_polygon_layer.dart';
 import '../widgets/map_layers_sheet.dart';
 import '../widgets/map_legend.dart';
+import '../widgets/raster_overlay_layer.dart';
 import '../widgets/weather_forecast_table.dart';
 import '../widgets/weather_time_slider.dart';
 import 'forecast_station_detail_screen.dart';
@@ -50,6 +53,9 @@ class _MapScreenState extends State<MapScreen> {
   // Built vector-tile layer widgets (river/basin/boundaries), mobile only.
   final Map<String, Widget> _vectorLayers = {};
   final Set<String> _vectorBuilding = {};
+
+  // Area shapes for polygon layers (catchments, soil), loaded when turned on.
+  final Map<String, List<GeoShape>> _layerShapes = {};
 
   // Weather (rainfall overlay + tap-for-forecast), all through the proxy.
   bool _rainfallOn = false;
@@ -112,12 +118,37 @@ class _MapScreenState extends State<MapScreen> {
   void _loadEnabledLayers() {
     for (final layer in activeConfig.mapLayers) {
       if (!(_enabled[layer.id] ?? false)) continue;
-      if (layer.kind == MapLayerKind.point) {
-        _loadLayer(layer);
-      } else if (layer.kind == MapLayerKind.vectorTile) {
-        _buildVector(layer);
-      }
+      _startLayer(layer);
     }
+  }
+
+  /// Starts loading whatever a layer needs, by its kind. Raster tiles need no
+  /// loading: the map fetches them itself while drawing.
+  void _startLayer(MapLayerConfig layer) {
+    switch (layer.kind) {
+      case MapLayerKind.point:
+        _loadLayer(layer);
+      case MapLayerKind.vectorTile:
+        _buildVector(layer);
+      case MapLayerKind.polygon:
+        _loadShapes(layer);
+      case MapLayerKind.line:
+      case MapLayerKind.rasterTile:
+        break;
+    }
+  }
+
+  /// Loads the area shapes of a polygon layer (once).
+  Future<void> _loadShapes(MapLayerConfig layer) async {
+    if (_layerShapes.containsKey(layer.id) || _loading.contains(layer.id)) {
+      return;
+    }
+    _loading.add(layer.id);
+    final result = await fetchGeoJsonLayer(layer.path);
+    if (!mounted) return;
+    _loading.remove(layer.id);
+    if (!result.ok) return; // leave the base map; just show nothing
+    setState(() => _layerShapes[layer.id] = parseGeoShapes(result.data));
   }
 
   /// Builds a vector PMTiles layer (mobile only; a no-op on web).
@@ -218,8 +249,7 @@ class _MapScreenState extends State<MapScreen> {
     setState(() => _enabled[id] = value);
     if (value) {
       final layer = activeConfig.mapLayers.firstWhere((l) => l.id == id);
-      if (layer.kind == MapLayerKind.point) _loadLayer(layer);
-      if (layer.kind == MapLayerKind.vectorTile) _buildVector(layer);
+      _startLayer(layer);
     }
   }
 
@@ -424,12 +454,27 @@ class _MapScreenState extends State<MapScreen> {
                 userAgentPackageName: 'com.fams.dss_app',
               ),
             ),
+          // Raster image layers (elevation, slope, land cover, ...).
+          for (final layer in config.mapLayers)
+            if (layer.kind == MapLayerKind.rasterTile &&
+                (_enabled[layer.id] ?? false))
+              RasterOverlayLayer(key: ValueKey(layer.id), layer: layer),
           // Vector PMTiles layers (river / basin / boundaries), mobile only.
           for (final layer in config.mapLayers)
             if (layer.kind == MapLayerKind.vectorTile &&
                 (_enabled[layer.id] ?? false) &&
                 _vectorLayers[layer.id] != null)
               _vectorLayers[layer.id]!,
+          // Area layers (catchments, soil, ...).
+          for (final layer in config.mapLayers)
+            if (layer.kind == MapLayerKind.polygon &&
+                (_enabled[layer.id] ?? false) &&
+                _layerShapes[layer.id] != null)
+              GeoPolygonLayer(
+                key: ValueKey(layer.id),
+                layer: layer,
+                shapes: _layerShapes[layer.id]!,
+              ),
           // Config-driven point layers (RTDAS, forecasting stations, ...).
           for (final layer in pointLayers)
             MarkerLayer(

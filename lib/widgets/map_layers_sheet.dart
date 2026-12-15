@@ -305,7 +305,9 @@ class MapLayersSheet extends StatelessWidget {
     if (g.contains('river') || g.contains('drain')) return Icons.water_rounded;
     if (g.contains('infra') || g.contains('dam')) return Icons.domain_rounded;
     if (g.contains('basin')) return Icons.terrain_rounded;
-    if (g.contains('admin') || g.contains('boundary')) return Icons.map_rounded;
+    if (g.contains('admin') || g.contains('boundar')) return Icons.map_rounded;
+    if (g.contains('terrain') || g.contains('land')) return Icons.landscape_rounded;
+    if (g.contains('forecast') || g.contains('rain')) return Icons.water_drop_rounded;
     return Icons.layers_rounded;
   }
 

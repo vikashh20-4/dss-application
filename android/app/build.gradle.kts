@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.dss_app"
+    namespace = "com.famsds.nashikdss"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -16,7 +16,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.dss_app"
+        applicationId = "com.famsds.nashikdss"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

@@ -1,4 +1,4 @@
-package com.example.dss_app
+package com.famsds.nashikdss
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -7,11 +7,13 @@ class GeoShape {
   final List<LatLng> outline;
   final List<List<LatLng>> holes;
   final String name;
+  final Map<String, dynamic> props; // the feature's GeoJSON properties
 
   const GeoShape({
     required this.outline,
     this.holes = const [],
     this.name = '',
+    this.props = const {},
   });
 }
 
@@ -25,14 +27,18 @@ List<GeoShape> parseGeoShapes(dynamic data) {
     final geometry = feature['geometry'];
     if (geometry is! Map) continue;
     final name = _featureName(feature['properties']);
+    final rawProps = feature['properties'];
+    final props = rawProps is Map
+        ? Map<String, dynamic>.from(rawProps)
+        : <String, dynamic>{};
     final coords = geometry['coordinates'];
 
     if (geometry['type'] == 'Polygon') {
-      final shape = _polygon(coords, name);
+      final shape = _polygon(coords, name, props);
       if (shape != null) shapes.add(shape);
     } else if (geometry['type'] == 'MultiPolygon' && coords is List) {
       for (final part in coords) {
-        final shape = _polygon(part, name);
+        final shape = _polygon(part, name, props);
         if (shape != null) shapes.add(shape);
       }
     }
@@ -41,7 +47,7 @@ List<GeoShape> parseGeoShapes(dynamic data) {
 }
 
 /// One polygon: the first ring is the outline, the rest are holes.
-GeoShape? _polygon(dynamic rings, String name) {
+GeoShape? _polygon(dynamic rings, String name, Map<String, dynamic> props) {
   if (rings is! List || rings.isEmpty) return null;
   final outline = _ring(rings.first);
   if (outline.length < 3) return null;
@@ -52,6 +58,7 @@ GeoShape? _polygon(dynamic rings, String name) {
         if (_ring(r).length >= 3) _ring(r),
     ],
     name: name,
+    props: props,
   );
 }
 
@@ -70,7 +77,14 @@ List<LatLng> _ring(dynamic ring) {
 /// A readable name for the feature, if it has one.
 String _featureName(dynamic props) {
   if (props is! Map) return '';
-  for (final key in const ['name', 'Name', 'NAME', 'Catchment', 'catchment_id', 'id']) {
+  for (final key in const [
+    'name',
+    'Name',
+    'NAME',
+    'Catchment',
+    'catchment_id',
+    'id',
+  ]) {
     final v = props[key];
     if (v != null && '$v'.isNotEmpty) return '$v';
   }

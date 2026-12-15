@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../config/active_config.dart';
 import '../config/app_config.dart';
 import '../core/fuzzy_value.dart';
@@ -11,6 +12,7 @@ import '../models/rtdas_series.dart';
 import '../models/station_forecast.dart';
 import '../models/station_style.dart';
 import '../services/stations_service.dart';
+import '../widgets/status_bar_scrim.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/fade_slide_in.dart';
 import '../widgets/section_header.dart';
@@ -54,8 +56,10 @@ class _ForecastStationDetailScreenState
   StationDetailTexts get _texts => activeConfig.stations.detail;
 
   /// Forecast stations use one icon and colour (they are not a sensor kind).
-  static const StationStyle _style =
-      StationStyle(Icons.trending_up_rounded, AppColors.brandBlue);
+  static const StationStyle _style = StationStyle(
+    Icons.trending_up_rounded,
+    AppColors.brandBlue,
+  );
 
   @override
   void initState() {
@@ -88,10 +92,10 @@ class _ForecastStationDetailScreenState
 
   /// The forecast points that have both a time and a value.
   List<RtdasPoint> get _points => [
-        for (final r in _records)
-          if (r.time != null && r.value != null)
-            RtdasPoint(r.time!.toLocal(), r.value!),
-      ];
+    for (final r in _records)
+      if (r.time != null && r.value != null)
+        RtdasPoint(r.time!.toLocal(), r.value!),
+  ];
 
   // ---------------------------------------------------------------------------
   // Build
@@ -104,26 +108,17 @@ class _ForecastStationDetailScreenState
       value: appSystemBars,
       child: Scaffold(
         backgroundColor: AppColors.brandCanvas,
-        body: Stack(
-          children: [
-            RefreshIndicator(
-              color: AppColors.brandBlue,
-              edgeOffset: topInset + 8,
-              onRefresh: _load,
-              child: ListView(
-                padding: EdgeInsets.zero,
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: _children(),
-              ),
+        body: StatusBarScrim(
+          child: RefreshIndicator(
+            color: AppColors.brandBlue,
+            edgeOffset: topInset + 8,
+            onRefresh: _load,
+            child: ListView(
+              padding: EdgeInsets.zero,
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: _children(),
             ),
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: topInset,
-              child: const ColoredBox(color: AppColors.brandNavyDeep),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -187,8 +182,10 @@ class _ForecastStationDetailScreenState
       _section(
         delay: 200,
         title: _texts.forecastChartTitle,
-        subtitle: _texts.forecastChartSubtitle
-            .replaceFirst('{n}', '${points.length}'),
+        subtitle: _texts.forecastChartSubtitle.replaceFirst(
+          '{n}',
+          '${points.length}',
+        ),
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(8, 20, 16, 10),
@@ -297,10 +294,12 @@ class _ForecastStationDetailScreenState
       child: Row(
         children: [
           Expanded(
-              child: SkeletonBox(height: StationMetricTile.height, radius: 22)),
+            child: SkeletonBox(height: StationMetricTile.height, radius: 22),
+          ),
           SizedBox(width: 12),
           Expanded(
-              child: SkeletonBox(height: StationMetricTile.height, radius: 22)),
+            child: SkeletonBox(height: StationMetricTile.height, radius: 22),
+          ),
         ],
       ),
     );
@@ -328,8 +327,10 @@ class _ForecastStationDetailScreenState
                 value: peak.value,
                 decimals: 2,
                 unit: 'm³/s',
-                note: _texts.forecastPeakNote
-                    .replaceFirst('{time}', shortDateTime(peak.time)),
+                note: _texts.forecastPeakNote.replaceFirst(
+                  '{time}',
+                  shortDateTime(peak.time),
+                ),
                 spark: spark,
               ),
             ),
@@ -345,8 +346,10 @@ class _ForecastStationDetailScreenState
                 value: average,
                 decimals: 2,
                 unit: 'm³/s',
-                note: _texts.forecastAvgNote
-                    .replaceFirst('{n}', '${points.length}'),
+                note: _texts.forecastAvgNote.replaceFirst(
+                  '{n}',
+                  '${points.length}',
+                ),
                 spark: spark,
               ),
             ),
@@ -363,28 +366,54 @@ class _ForecastStationDetailScreenState
   List<Widget> _gaugeRows() {
     final p = widget.props;
     final entries = <_GaugeField>[
-      _GaugeField('River', ['River', 'river', 'ReachName', 'reach_name'],
-          Icons.waves_rounded, const Color(0xFF6366F1)),
-      _GaugeField('Basin', ['Basin', 'basin'], Icons.water_rounded,
-          AppColors.brandTeal),
-      _GaugeField('District', ['District', 'district'], Icons.map_outlined,
-          const Color(0xFFE07E2F)),
-      _GaugeField('Division', ['Division', 'division'],
-          Icons.apartment_rounded, AppColors.brandBlue),
-      _GaugeField('Zero Gauge', ['zero_gauge', 'ZG', 'Zero Gauge'],
-          Icons.straighten_rounded, AppColors.brandInkSoft),
       _GaugeField(
-          'Warning Level',
-          ['Alert Level', 'WL', 'warning_level', 'Warning Level'],
-          Icons.warning_amber_rounded,
-          AppColors.warning),
+        'River',
+        ['River', 'river', 'ReachName', 'reach_name'],
+        Icons.waves_rounded,
+        const Color(0xFF6366F1),
+      ),
       _GaugeField(
-          'Danger Level',
-          ['Danger Level', 'DL', 'danger_level', 'critical_level'],
-          Icons.error_outline_rounded,
-          AppColors.danger),
-      _GaugeField('HFL', ['High Flood Level', 'HFL', 'hfl'],
-          Icons.flood_rounded, AppColors.brandBlue),
+        'Basin',
+        ['Basin', 'basin'],
+        Icons.water_rounded,
+        AppColors.brandTeal,
+      ),
+      _GaugeField(
+        'District',
+        ['District', 'district'],
+        Icons.map_outlined,
+        const Color(0xFFE07E2F),
+      ),
+      _GaugeField(
+        'Division',
+        ['Division', 'division'],
+        Icons.apartment_rounded,
+        AppColors.brandBlue,
+      ),
+      _GaugeField(
+        'Zero Gauge',
+        ['zero_gauge', 'ZG', 'Zero Gauge'],
+        Icons.straighten_rounded,
+        AppColors.brandInkSoft,
+      ),
+      _GaugeField(
+        'Warning Level',
+        ['Alert Level', 'WL', 'warning_level', 'Warning Level'],
+        Icons.warning_amber_rounded,
+        AppColors.warning,
+      ),
+      _GaugeField(
+        'Danger Level',
+        ['Danger Level', 'DL', 'danger_level', 'critical_level'],
+        Icons.error_outline_rounded,
+        AppColors.danger,
+      ),
+      _GaugeField(
+        'HFL',
+        ['High Flood Level', 'HFL', 'hfl'],
+        Icons.flood_rounded,
+        AppColors.brandBlue,
+      ),
     ];
 
     return [

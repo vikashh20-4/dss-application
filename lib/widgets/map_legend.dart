@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+
 import '../config/app_config.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_dimens.dart';
 import '../core/theme/app_text_styles.dart';
+import 'station_badge.dart';
 
 /// A small, collapsible legend for the map. It lists the layers that are
 /// currently enabled, each with a color symbol — exactly like the DSS portal's
@@ -11,7 +13,15 @@ import '../core/theme/app_text_styles.dart';
 class MapLegend extends StatefulWidget {
   final List<MapLayerConfig> enabledLayers;
 
-  const MapLegend({super.key, required this.enabledLayers});
+  /// For layers with one colour per area (e.g. river catchments): the name
+  /// and colour of each area, keyed by layer id. Listed under the layer.
+  final Map<String, List<LegendSwatch>> areaSwatches;
+
+  const MapLegend({
+    super.key,
+    required this.enabledLayers,
+    this.areaSwatches = const {},
+  });
 
   @override
   State<MapLegend> createState() => _MapLegendState();
@@ -44,21 +54,30 @@ class _MapLegendState extends State<MapLegend> {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                const Icon(Icons.legend_toggle,
-                    size: 22, color: AppColors.primary),
+                const Icon(
+                  Icons.legend_toggle,
+                  size: 22,
+                  color: AppColors.primary,
+                ),
                 Positioned(
                   top: 4,
                   right: 4,
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.primary,
                       borderRadius: BorderRadius.circular(AppRadius.pill),
                     ),
-                    child: Text('${layers.length}',
-                        style: AppTextStyles.label
-                            .copyWith(color: Colors.white, fontSize: 9)),
+                    child: Text(
+                      '${layers.length}',
+                      style: AppTextStyles.label.copyWith(
+                        color: Colors.white,
+                        fontSize: 9,
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -77,7 +96,10 @@ class _MapLegendState extends State<MapLegend> {
         border: Border.all(color: AppColors.border),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x1A000000), blurRadius: 12, offset: Offset(0, 6)),
+            color: Color(0x1A000000),
+            blurRadius: 12,
+            offset: Offset(0, 6),
+          ),
         ],
       ),
       child: Column(
@@ -88,14 +110,20 @@ class _MapLegendState extends State<MapLegend> {
             padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
             child: Row(
               children: [
-                Text('Active Layers',
-                    style: AppTextStyles.label
-                        .copyWith(fontWeight: FontWeight.w700)),
+                Text(
+                  'Active Layers',
+                  style: AppTextStyles.label.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 const Spacer(),
                 GestureDetector(
                   onTap: () => setState(() => _open = false),
-                  child: const Icon(Icons.close,
-                      size: 16, color: AppColors.textSecondary),
+                  child: const Icon(
+                    Icons.close,
+                    size: 16,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ],
             ),
@@ -105,7 +133,9 @@ class _MapLegendState extends State<MapLegend> {
             child: ListView.separated(
               shrinkWrap: true,
               padding: const EdgeInsets.symmetric(
-                  horizontal: 12, vertical: AppSpacing.sm),
+                horizontal: 12,
+                vertical: AppSpacing.sm,
+              ),
               itemCount: layers.length,
               separatorBuilder: (_, _) => const SizedBox(height: 10),
               itemBuilder: (_, i) => _row(layers[i]),
@@ -117,16 +147,53 @@ class _MapLegendState extends State<MapLegend> {
   }
 
   Widget _row(MapLayerConfig layer) {
-    return Row(
+    final swatches = widget.areaSwatches[layer.id] ?? const <LegendSwatch>[];
+    final title = Row(
       children: [
         _symbol(layer),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
-          child: Text(layer.title,
-              style: AppTextStyles.label, maxLines: 2,
-              overflow: TextOverflow.ellipsis),
+          child: Text(
+            layer.title,
+            style: AppTextStyles.label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ],
+    );
+    if (swatches.isEmpty) return title;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [title, for (final s in swatches) _swatchRow(s)],
+    );
+  }
+
+  /// One area under its layer: a colour square and the area's name.
+  Widget _swatchRow(LegendSwatch swatch) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 22, top: 6),
+      child: Row(
+        children: [
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: swatch.color,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              swatch.name,
+              style: AppTextStyles.label.copyWith(fontSize: 11),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -135,6 +202,9 @@ class _MapLegendState extends State<MapLegend> {
   Widget _symbol(MapLayerConfig layer) {
     switch (layer.kind) {
       case MapLayerKind.point:
+        if (layer.markerStyle == PointMarkerStyle.stationBadge) {
+          return const StationBadge(kind: StationKind.dam, size: 16);
+        }
         return Container(
           width: 12,
           height: 12,
@@ -167,5 +237,12 @@ class _MapLegendState extends State<MapLegend> {
         );
     }
   }
+}
 
+/// One coloured area in the legend (e.g. "Godavari" in orange).
+class LegendSwatch {
+  final String name;
+  final Color color;
+
+  const LegendSwatch(this.name, this.color);
 }

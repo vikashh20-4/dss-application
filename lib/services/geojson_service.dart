@@ -1,12 +1,20 @@
 import '../core/network/get_request.dart';
+import '../core/utm_to_lat_lng.dart';
 import '../models/api_result.dart';
 import '../models/geo_point.dart';
 
 /// Loads a GeoJSON layer from the backend (any FeatureCollection endpoint,
 /// e.g. the RTDAS roster or the forecasting-stations file). One small function
-/// over the shared network layer.
-Future<ApiResult> fetchGeoJsonLayer(String path) {
-  return getRequest(path);
+/// over the shared network layer. A file saved in UTM metres is turned into
+/// longitude / latitude, so the map can draw it.
+Future<ApiResult> fetchGeoJsonLayer(String path) async {
+  final result = await getRequest(path);
+  if (!result.ok || utmZoneOf(result.data) == null) return result;
+  return ApiResult(
+    ok: true,
+    statusCode: result.statusCode,
+    data: geoJsonInDegrees(result.data),
+  );
 }
 
 /// Turns a GeoJSON FeatureCollection into a list of map points.

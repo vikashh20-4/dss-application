@@ -3,6 +3,7 @@ import 'package:pmtiles/pmtiles.dart';
 import 'package:vector_map_tiles/vector_map_tiles.dart';
 import 'package:vector_map_tiles_pmtiles/vector_map_tiles_pmtiles.dart';
 import 'package:vector_tile_renderer/vector_tile_renderer.dart';
+
 import '../config/app_config.dart';
 
 /// Mobile (Android / iOS) implementation of vector PMTiles rendering.
@@ -26,12 +27,10 @@ Future<Widget?> buildVectorTileLayer(
     if (sourceLayers.isEmpty) return null; // nothing we can style
 
     final provider = PmTilesVectorTileProvider.fromArchive(archive);
-    final theme = ThemeReader().read(
-      _styleJson(sourceLayers, layer.color, layer.strokeWidth),
-    );
+    final theme = ThemeReader().read(_styleJson(layer, sourceLayers));
 
     return VectorTileLayer(
-      tileProviders: TileProviders({'src': provider}),
+      tileProviders: TileProviders({_sourceName(layer): provider}),
       theme: theme,
       // Let the layer overzoom past the archive's native max zoom, so rivers /
       // basins / boundaries stay drawn when the user zooms in instead of
@@ -56,39 +55,66 @@ Future<List<String>> _readSourceLayers(PmTilesArchive archive) async {
   return names;
 }
 
-/// Builds a minimal Mapbox-GL style: for each source-layer, a filled area
-/// (for polygons like basins/boundaries) and an outline/line (for rivers).
+/// Builds a minimal Mapbox-GL style: for each source-layer, a lightly shaded
+/// inside for areas (basins, reservoirs; skipped when
+/// [MapLayerConfig.fillArea] is false) and a line for outlines and rivers.
+///
+/// Every layer gets its OWN style id and source name. The tile library caches
+/// drawn tiles by style id and downloaded tile data by source name (both also
+/// on disk), so a shared name would make one layer show another layer's
+/// tiles. The version changes when the look changes, so old cached drawings
+/// are not reused after a colour/width change.
 Map<String, dynamic> _styleJson(
+  MapLayerConfig layer,
   List<String> sourceLayers,
-  Color color,
-  double strokeWidth,
 ) {
+  final color = layer.color;
+  final strokeWidth = layer.strokeWidth;
+  final fillArea = layer.fillArea;
+  final source = _sourceName(layer);
   final hex = _hex(color);
   final layers = <Map<String, dynamic>>[];
   for (final sl in sourceLayers) {
-    layers.add({
-      'id': '$sl-fill',
-      'type': 'fill',
-      'source': 'src',
-      'source-layer': sl,
-      'paint': {'fill-color': hex, 'fill-opacity': 0.12},
-    });
+    if (fillArea) {
+      layers.add({
+        'id': '$sl-fill',
+        'type': 'fill',
+        'source': source,
+        'source-layer': sl,
+        // Shade only real areas. Without this, river LINES get closed into
+        // big shaded wedges.
+        'filter': ['==', r'$type', 'Polygon'],
+        'paint': {'fill-color': hex, 'fill-opacity': layer.vectorFillOpacity},
+      });
+    }
     layers.add({
       'id': '$sl-line',
       'type': 'line',
-      'source': 'src',
+      'source': source,
       'source-layer': sl,
       'paint': {'line-color': hex, 'line-width': strokeWidth},
     });
   }
   return {
     'version': 8,
+    'id': 'dss-${layer.id}',
+    'metadata': {
+      'version':
+          'r${_styleRevision}_${color.toARGB32().toRadixString(16)}_${strokeWidth}_${fillArea}_${layer.vectorFillOpacity}',
+    },
     'sources': {
-      'src': {'type': 'vector'},
+      source: {'type': 'vector'},
     },
     'layers': layers,
   };
 }
+
+/// Bump this when the way layers are drawn changes, so tiles already drawn
+/// and saved on the phone are not reused.
+const int _styleRevision = 3;
+
+/// The tile source name for a layer, unique per layer (see [_styleJson]).
+String _sourceName(MapLayerConfig layer) => 'dss_${layer.id}';
 
 /// '#RRGGBB' from a Color.
 String _hex(Color color) {

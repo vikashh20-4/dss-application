@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../config/active_config.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/system_bars.dart';
 import '../widgets/app_bottom_nav.dart';
+import '../widgets/status_bar_scrim.dart';
 import 'alerts_screen.dart';
 import 'home_screen.dart';
 import 'map_screen.dart';
@@ -72,17 +74,11 @@ class _MainShellState extends State<MainShell> {
                       index: _index,
                       children: [
                         for (var i = 0; i < screens.length; i++)
-                          TickerMode(enabled: i == _index, child: screens[i]),
+                          TickerMode(
+                            enabled: i == _index,
+                            child: StatusBarScrim(child: screens[i]),
+                          ),
                       ],
-                    ),
-                    // A navy strip behind the status bar, so its light icons
-                    // stay readable when a page scrolls underneath it.
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      height: MediaQuery.of(context).padding.top,
-                      child: const ColoredBox(color: AppColors.brandNavyDeep),
                     ),
                   ],
                 ),

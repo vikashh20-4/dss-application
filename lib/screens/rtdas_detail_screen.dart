@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../config/active_config.dart';
 import '../config/app_config.dart';
 import '../core/favourites_store.dart';
@@ -11,6 +12,7 @@ import '../models/rtdas_data.dart';
 import '../models/rtdas_series.dart';
 import '../models/station_style.dart';
 import '../services/rtdas_service.dart';
+import '../widgets/status_bar_scrim.dart';
 import '../widgets/brand_filter_chip.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/fade_slide_in.dart';
@@ -98,8 +100,10 @@ class _RtdasDetailScreenState extends State<RtdasDetailScreen> {
       _error = null;
     });
 
-    final result =
-        await fetchRtdasHistorical(widget.stationId, widget.stationType);
+    final result = await fetchRtdasHistorical(
+      widget.stationId,
+      widget.stationType,
+    );
     if (!mounted) return;
 
     if (!result.ok) {
@@ -116,8 +120,7 @@ class _RtdasDetailScreenState extends State<RtdasDetailScreen> {
       return;
     }
 
-    final readings =
-        RtdasStationReadings.from(RtdasData.fromJson(result.data));
+    final readings = RtdasStationReadings.from(RtdasData.fromJson(result.data));
     setState(() {
       _readings = readings;
       _loading = false;
@@ -133,9 +136,9 @@ class _RtdasDetailScreenState extends State<RtdasDetailScreen> {
 
   /// The ids of the chart chips for these readings.
   List<String> _chipIds(RtdasStationReadings r) => [
-        for (final s in r.series) s.param.key,
-        if (r.activeGates.isNotEmpty) _gatesChip,
-      ];
+    for (final s in r.series) s.param.key,
+    if (r.activeGates.isNotEmpty) _gatesChip,
+  ];
 
   /// Chips of the same group can be charted together (same kind of number).
   String _groupOf(String id) {
@@ -169,28 +172,17 @@ class _RtdasDetailScreenState extends State<RtdasDetailScreen> {
       value: appSystemBars,
       child: Scaffold(
         backgroundColor: AppColors.brandCanvas,
-        body: Stack(
-          children: [
-            RefreshIndicator(
-              color: AppColors.brandBlue,
-              edgeOffset: topInset + 8,
-              onRefresh: _load,
-              child: ListView(
-                padding: EdgeInsets.zero,
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: _children(),
-              ),
+        body: StatusBarScrim(
+          child: RefreshIndicator(
+            color: AppColors.brandBlue,
+            edgeOffset: topInset + 8,
+            onRefresh: _load,
+            child: ListView(
+              padding: EdgeInsets.zero,
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: _children(),
             ),
-            // A navy strip behind the status bar, so its icons stay readable
-            // when the page scrolls underneath.
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: topInset,
-              child: const ColoredBox(color: AppColors.brandNavyDeep),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -267,15 +259,17 @@ class _RtdasDetailScreenState extends State<RtdasDetailScreen> {
             summary: readings.openGateCount == 0
                 ? _texts.gatesAllClosed
                 : _texts.gatesOpenFormat
-                    .replaceFirst('{open}', '${readings.openGateCount}')
-                    .replaceFirst('{total}', '${readings.gates.length}'),
+                      .replaceFirst('{open}', '${readings.openGateCount}')
+                      .replaceFirst('{total}', '${readings.gates.length}'),
           ),
         ),
       _section(
         delay: 300,
         title: _texts.trendsTitle,
-        subtitle: _texts.trendsSubtitle
-            .replaceFirst('{n}', '${readings.readingCount}'),
+        subtitle: _texts.trendsSubtitle.replaceFirst(
+          '{n}',
+          '${readings.readingCount}',
+        ),
         child: _trends(readings),
       ),
       if (readings.series.isNotEmpty)
@@ -308,8 +302,10 @@ class _RtdasDetailScreenState extends State<RtdasDetailScreen> {
   }
 
   /// Location map and station details (shown even when there is no data).
-  List<Widget> _lowerSections(RtdasStationReadings readings,
-      {required int startDelay}) {
+  List<Widget> _lowerSections(
+    RtdasStationReadings readings, {
+    required int startDelay,
+  }) {
     final hasLocation = widget.lat != 0 || widget.lng != 0;
     return [
       if (hasLocation)
@@ -440,10 +436,12 @@ class _RtdasDetailScreenState extends State<RtdasDetailScreen> {
       child: Row(
         children: [
           Expanded(
-              child: SkeletonBox(height: StationMetricTile.height, radius: 22)),
+            child: SkeletonBox(height: StationMetricTile.height, radius: 22),
+          ),
           SizedBox(width: 12),
           Expanded(
-              child: SkeletonBox(height: StationMetricTile.height, radius: 22)),
+            child: SkeletonBox(height: StationMetricTile.height, radius: 22),
+          ),
         ],
       ),
     );
@@ -499,8 +497,11 @@ class _RtdasDetailScreenState extends State<RtdasDetailScreen> {
     final latest = s.latest.value;
     final d = p.decimals;
     final spark = [
-      for (final pt in thinOut(s.within(RtdasRange.d7), 48,
-          keepPeaks: RtdasParam.isRainKey(p.key)))
+      for (final pt in thinOut(
+        s.within(RtdasRange.d7),
+        48,
+        keepPeaks: RtdasParam.isRainKey(p.key),
+      ))
         pt.value,
     ];
 
@@ -512,8 +513,10 @@ class _RtdasDetailScreenState extends State<RtdasDetailScreen> {
       final isHourly = p.key.toLowerCase().contains('hour');
       if (isHourly) {
         note = _texts.last24hTotal
-            .replaceFirst('{value}',
-                s.sumOver(const Duration(hours: 24)).toStringAsFixed(d))
+            .replaceFirst(
+              '{value}',
+              s.sumOver(const Duration(hours: 24)).toStringAsFixed(d),
+            )
             .replaceFirst('{unit}', p.unit);
       } else {
         note = _texts.peakLabel
@@ -573,8 +576,10 @@ class _RtdasDetailScreenState extends State<RtdasDetailScreen> {
       unit: _texts.gatesTileOf.replaceFirst('{total}', '${r.gates.length}'),
       note: open == 0
           ? _texts.gatesAllClosed
-          : _texts.gatesTotalOpening
-              .replaceFirst('{value}', total.latest.value.toStringAsFixed(2)),
+          : _texts.gatesTotalOpening.replaceFirst(
+              '{value}',
+              total.latest.value.toStringAsFixed(2),
+            ),
       spark: spark,
     );
   }
@@ -698,30 +703,35 @@ class _RtdasDetailScreenState extends State<RtdasDetailScreen> {
         final gates = r.activeGates;
         for (var i = 0; i < gates.length; i++) {
           final g = gates[i];
-          lines.add(ChartSeries(
-            label: g.param.label,
-            color: _gatePalette[i % _gatePalette.length],
-            unit: 'm',
-            points: _chartPoints(g, false),
-          ));
+          lines.add(
+            ChartSeries(
+              label: g.param.label,
+              color: _gatePalette[i % _gatePalette.length],
+              unit: 'm',
+              points: _chartPoints(g, false),
+            ),
+          );
         }
         if (unit.isEmpty) unit = 'm';
       } else {
         final s = r.series.firstWhere((s) => s.param.key == id);
-        lines.add(ChartSeries(
-          label: s.param.label,
-          color: s.param.color,
-          unit: s.param.unit,
-          filled: lines.isEmpty,
-          points: _chartPoints(s, RtdasParam.isRainKey(id)),
-        ));
+        lines.add(
+          ChartSeries(
+            label: s.param.label,
+            color: s.param.color,
+            unit: s.param.unit,
+            filled: lines.isEmpty,
+            points: _chartPoints(s, RtdasParam.isRainKey(id)),
+          ),
+        );
         if (unit.isEmpty) unit = s.param.unit;
       }
     }
 
     // Rainfall and gate openings can never be negative: start those at zero.
-    final fromZero = _selected
-        .every((id) => id == _gatesChip || RtdasParam.isRainKey(id));
+    final fromZero = _selected.every(
+      (id) => id == _gatesChip || RtdasParam.isRainKey(id),
+    );
 
     return TimeSeriesChart(
       series: lines,
@@ -748,9 +758,9 @@ class _RtdasDetailScreenState extends State<RtdasDetailScreen> {
     final coverage = r.firstTime == null || r.lastTime == null
         ? null
         : _texts.coverageFormat
-            .replaceFirst('{n}', '${r.readingCount}')
-            .replaceFirst('{from}', shortDate(r.firstTime!))
-            .replaceFirst('{to}', shortDate(r.lastTime!));
+              .replaceFirst('{n}', '${r.readingCount}')
+              .replaceFirst('{from}', shortDate(r.firstTime!))
+              .replaceFirst('{to}', shortDate(r.lastTime!));
 
     return SettingsCard(
       children: [

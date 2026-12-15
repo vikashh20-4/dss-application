@@ -1,5 +1,13 @@
 import 'package:flutter/material.dart';
 
+import 'flood_config.dart';
+import 'point_popup_config.dart';
+import 'rain_config.dart';
+
+export 'flood_config.dart';
+export 'point_popup_config.dart';
+export 'rain_config.dart';
+
 /// The path for each API call. The base URL lives in env (see ApiEnv),
 /// so only the endpoint paths are listed here.
 class ApiConfig {
@@ -12,10 +20,7 @@ class ApiConfig {
   /// A name -> path map, e.g. 'login' -> '/auth/login'.
   final Map<String, String> endpoints;
 
-  const ApiConfig({
-    required this.baseUrl,
-    required this.endpoints,
-  });
+  const ApiConfig({required this.baseUrl, required this.endpoints});
 
   /// Get the path for a name. Throws a clear error if the name is
   /// missing, so a typo is caught early instead of failing silently.
@@ -37,6 +42,12 @@ enum MapLayerKind {
   rasterTile, // XYZ raster PNG tiles (DEM, LULC, ...)
 }
 
+/// How the points of a point layer are drawn on the map.
+enum PointMarkerStyle {
+  dot, // a small coloured dot in the layer colour
+  stationBadge, // a dam or river-gauge badge, like the web portal
+}
+
 /// One toggleable map layer, fully described by config.
 ///
 /// [path] is relative to the API prefix (e.g. '/rtdas-stations/',
@@ -54,6 +65,48 @@ class MapLayerConfig {
   final double opacity; // 0..1
   final bool defaultEnabled; // on when the map opens?
   final bool alwaysOn; // always loaded; no on/off toggle shown to the user
+  final bool fillArea; // shade the inside of areas (false = outline only)
+  final PointMarkerStyle markerStyle; // how points are drawn (point layers)
+  final bool showLabels; // write each point's name next to it on the map
+  final double fillOpacity; // how strong the area shading is (0..1)
+  final double vectorFillOpacity; // the same, for vector-tile areas
+
+  /// Area layers only: give every area its own colour from this list, picked
+  /// by the number in [paletteField] (1 = first colour, 2 = second, ...).
+  /// Empty = every area uses [color]. The legend then lists each area's name.
+  final List<Color> palette;
+  final String paletteField;
+
+  /// The area "zoom to layer" shows, for layers whose data the app cannot
+  /// measure itself (vector / raster tiles). Points and areas loaded from
+  /// GeoJSON are measured from their own data, so they can leave this empty.
+  final MapBounds? bounds;
+
+  /// Which tab of the Layers panel lists this layer.
+  final MapLayerTab tab;
+
+  /// Colour classes (hazard H1..H6, urban / rural, ...). For area layers each
+  /// area takes the colour of the class whose value matches its
+  /// [classField]; for raster layers the classes only fill the legend.
+  final String classField;
+  final List<AreaClass> classes;
+
+  /// Point layers only: keep just the points whose [pointTypeField] is one of
+  /// [pointTypes] (e.g. station_type 'ARS'). Empty = keep every point.
+  final String pointTypeField;
+  final List<String> pointTypes;
+
+  /// Point layers only: a small white icon drawn inside the marker (rain
+  /// drop, gate, ...). Null = a plain dot.
+  final IconData? markerIcon;
+
+  /// Tapping this layer opens the rainfall forecast card (Rain & stations).
+  /// For an area layer the tapped area is used. For a point layer the area
+  /// is looked up in [rainfallAreaPath]: the one whose [rainfallMatchField]
+  /// equals the point's.
+  final bool opensRainfall;
+  final String rainfallAreaPath;
+  final String rainfallMatchField;
 
   const MapLayerConfig({
     required this.id,
@@ -66,7 +119,45 @@ class MapLayerConfig {
     this.opacity = 1,
     this.defaultEnabled = false,
     this.alwaysOn = false,
+    this.fillArea = true,
+    this.markerStyle = PointMarkerStyle.dot,
+    this.showLabels = false,
+    this.fillOpacity = 0.16,
+    this.vectorFillOpacity = 0.12,
+    this.palette = const [],
+    this.paletteField = 'ID',
+    this.bounds,
+    this.tab = MapLayerTab.layers,
+    this.classField = '',
+    this.classes = const [],
+    this.pointTypeField = '',
+    this.pointTypes = const [],
+    this.markerIcon,
+    this.opensRainfall = false,
+    this.rainfallAreaPath = '',
+    this.rainfallMatchField = 'UID',
   });
+
+  /// True if this point layer keeps a point with these [props].
+  bool keepsPoint(Map<String, dynamic> props) {
+    if (pointTypes.isEmpty) return true;
+    return pointTypes.contains('${props[pointTypeField] ?? ''}'.trim());
+  }
+
+  /// The colour of one area, using [classes] or [palette] when the layer has
+  /// them. [props] are the area's GeoJSON properties.
+  Color areaColor(Map<String, dynamic> props) {
+    if (classes.isNotEmpty) {
+      final value = '${props[classField]}';
+      for (final c in classes) {
+        if (c.value == value) return c.color;
+      }
+      return color;
+    }
+    if (palette.isEmpty) return color;
+    final number = int.tryParse('${props[paletteField]}') ?? 1;
+    return palette[(number - 1) % palette.length];
+  }
 }
 
 /// One flood "return period" option (e.g. 50-Year Period).
@@ -163,9 +254,17 @@ class NavItemConfig {
 /// The bottom navigation tabs (same for both apps).
 const List<NavItemConfig> defaultNavItems = [
   NavItemConfig(id: 'home', label: 'Home', icon: Icons.home_outlined),
-  NavItemConfig(id: 'alerts', label: 'Alerts', icon: Icons.warning_amber_rounded),
+  NavItemConfig(
+    id: 'alerts',
+    label: 'Alerts',
+    icon: Icons.warning_amber_rounded,
+  ),
   NavItemConfig(id: 'map', label: 'Map', icon: Icons.map_outlined),
-  NavItemConfig(id: 'stations', label: 'Stations', icon: Icons.bar_chart_rounded),
+  NavItemConfig(
+    id: 'stations',
+    label: 'Stations',
+    icon: Icons.bar_chart_rounded,
+  ),
   NavItemConfig(id: 'more', label: 'More', icon: Icons.menu),
 ];
 
@@ -175,39 +274,72 @@ class BasemapConfig {
   final String name;
   final String urlTemplate; // uses {z}/{x}/{y}
   final String? overlayUrlTemplate; // optional labels/boundaries overlay
+  final List<String> subdomains; // fills {s} in the URL (e.g. a, b, c)
+  final int maxNativeZoom; // deepest zoom the tile server has; past it, zoom in on those tiles
+  final String attribution; // credit line shown on the map
 
   const BasemapConfig({
     required this.name,
     required this.urlTemplate,
     this.overlayUrlTemplate,
+    this.subdomains = const [],
+    this.maxNativeZoom = 19,
+    this.attribution = basemapAttribution,
   });
 }
 
-/// The base-map options shown on the map (same for both apps).
+/// The base-map options shown on the map (same for both apps), in the same
+/// order as the web portal: Grey, Street, Satellite, Terrain, Topography.
 ///
-/// All three come from Esri ArcGIS Online (free, no API key, and allowed for
-/// app use — unlike the public OpenStreetMap tiles, which block apps). Credit
-/// is shown on the map (see [basemapAttribution]).
+/// Most come from Esri ArcGIS Online (free, no API key, and allowed for app
+/// use — unlike the public OpenStreetMap tiles, which block apps, so "Street"
+/// uses Esri's street map). Topography comes from OpenTopoMap. Each one's
+/// credit is shown on the map.
 const List<BasemapConfig> defaultBasemaps = [
+  // A calm light-grey map (like the web portal), with place names on top, so
+  // the coloured data layers stand out.
+  BasemapConfig(
+    name: 'Grey',
+    urlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+    overlayUrlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+    maxNativeZoom: 16, // Esri's grey map has no tiles past zoom 16
+  ),
   BasemapConfig(
     name: 'Street',
-    urlTemplate:
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+    urlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
   ),
   BasemapConfig(
     name: 'Satellite',
-    urlTemplate:
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    urlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
   ),
   BasemapConfig(
     name: 'Terrain',
-    urlTemplate:
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+    urlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+  ),
+  // Contour lines and hill shading: good for seeing the ground's shape.
+  BasemapConfig(
+    name: 'Topography',
+    urlTemplate: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+    subdomains: ['a', 'b', 'c'],
+    maxNativeZoom: 17, // OpenTopoMap has no tiles past zoom 17
+    attribution: '© OpenStreetMap contributors, SRTM · © OpenTopoMap',
   ),
 ];
 
-/// The basemap selected when the map first opens (by name).
-const String defaultBasemapName = 'Street';
+/// A rectangle on the map, in degrees (used for "open the map on this area").
+class MapBounds {
+  final double south;
+  final double west;
+  final double north;
+  final double east;
+
+  const MapBounds({
+    required this.south,
+    required this.west,
+    required this.north,
+    required this.east,
+  });
+}
 
 /// Credit line for the base-map tiles, shown on the map.
 const String basemapAttribution = 'Tiles © Esri';
@@ -227,6 +359,13 @@ class LayersTexts {
   /// Word after the active-layer count, e.g. "4 active".
   final String activeLabel;
 
+  final String searchHint; // "Find a layer" (search box)
+  final String noMatches; // shown when the search finds no layer
+  final String turnOffAllButton; // "Turn off all"
+  final String zoomToLayer; // tooltip of the zoom-to-layer button
+  final String showNames; // tooltip of the show-names button
+  final String opacityLabel; // "Opacity" (read out for the slider)
+
   const LayersTexts({
     required this.titleSuffix,
     required this.infrastructureHeading,
@@ -236,6 +375,12 @@ class LayersTexts {
     required this.resetButton,
     this.mobileOnlyBadge = 'Mobile only',
     this.activeLabel = 'active',
+    this.searchHint = 'Find a layer',
+    this.noMatches = 'No layer matches your search.',
+    this.turnOffAllButton = 'Turn off all',
+    this.zoomToLayer = 'Zoom to layer',
+    this.showNames = 'Show names on the map',
+    this.opacityLabel = 'Opacity',
   });
 }
 
@@ -651,10 +796,74 @@ const StationsTexts defaultStationsTexts = StationsTexts(
   allSection: 'All stations',
   emptyTitle: 'No stations found',
   emptyMessage: 'Try a different search or filter.',
-  noFavourites: 'No favourite stations yet. Tap the star on a station to add one.',
+  noFavourites:
+      'No favourite stations yet. Tap the star on a station to add one.',
   loadError: 'Could not load stations.',
   retry: 'Retry',
   detail: defaultStationDetailTexts,
+);
+
+/// Text labels for the map tools (north arrow, measure, ground profile).
+/// Same for both apps (identical UI).
+class MapToolsTexts {
+  final String northUp; // tooltip of the north arrow
+  final String measureTitle; // "Measure distance"
+  final String profileTitle; // "Ground profile"
+  final String tapToAddPoints; // hint before any point is placed
+  final String tapToAddMore; // hint after the first point
+  final String totalLabel; // "Total"
+  final String undo; // "Undo"
+  final String clear; // "Clear"
+  final String close; // "Close"
+  final String showProfile; // button that reads the ground along the line
+  final String loadingProfile; // shown while the profile is read
+  final String profileError; // shown when the profile could not be read
+  final String lowestLabel; // "Lowest"
+  final String highestLabel; // "Highest"
+  final String elevationUnit; // "m"
+  final String metresUnit; // "m"
+  final String kilometresUnit; // "km"
+
+  const MapToolsTexts({
+    required this.northUp,
+    required this.measureTitle,
+    required this.profileTitle,
+    required this.tapToAddPoints,
+    required this.tapToAddMore,
+    required this.totalLabel,
+    required this.undo,
+    required this.clear,
+    required this.close,
+    required this.showProfile,
+    required this.loadingProfile,
+    required this.profileError,
+    required this.lowestLabel,
+    required this.highestLabel,
+    required this.elevationUnit,
+    required this.metresUnit,
+    required this.kilometresUnit,
+  });
+}
+
+/// The default map tool labels, shared by both apps.
+const MapToolsTexts defaultMapToolsTexts = MapToolsTexts(
+  northUp: 'Turn the map back to north',
+  measureTitle: 'Measure distance',
+  profileTitle: 'Ground profile',
+  tapToAddPoints: 'Tap the map to place the first point.',
+  tapToAddMore: 'Tap to add more points.',
+  totalLabel: 'Total',
+  undo: 'Undo',
+  clear: 'Clear',
+  close: 'Close',
+  showProfile: 'Show profile',
+  loadingProfile: 'Reading the ground along the line…',
+  profileError: 'The ground profile could not be read. Try again.',
+  lowestLabel: 'Lowest',
+  highestLabel: 'Highest',
+  elevationUnit: 'm',
+  metresUnit: 'm',
+  kilometresUnit: 'km',
 );
 
 /// Text labels for the weather forecast (map overlay + panel).
@@ -767,12 +976,23 @@ class AppConfig {
   final double mapCenterLat;
   final double mapCenterLng;
   final double mapInitialZoom;
+  // If set, the map opens zoomed to fit this area instead (e.g. the basin).
+  final MapBounds? mapStartBounds;
+  // The basemap (by name) selected when the map first opens.
+  final String defaultBasemap;
   final DashboardTexts dashboard; // labels for the Home / Dashboard screen
-  final String regionalNetworkName; // subtitle on the Regional Distribution card
+  final String
+  regionalNetworkName; // subtitle on the Regional Distribution card
   final MoreTexts more; // labels for the More screen
   final AlertsTexts alerts; // labels for the Alerts screen
   final StationsTexts stations; // labels for the Stations screen
   final WeatherConfig weather; // rainfall overlay + forecast settings
+  final MapToolsTexts mapTools; // labels for the map tools
+  final PointPopupTexts pointPopup; // labels for the tapped-point card
+  // Links forecast points to the RTDAS stations that measure them.
+  final List<LiveReadingLink> liveReadingLinks;
+  final FloodLibraryTexts floodLibrary; // labels for the Flood maps tab
+  final RainTexts rain; // labels for the Rain & stations tab
 
   // --- Data ---
   final ApiConfig api;
@@ -797,12 +1017,19 @@ class AppConfig {
     required this.mapCenterLat,
     required this.mapCenterLng,
     required this.mapInitialZoom,
+    this.mapStartBounds,
+    this.defaultBasemap = 'Street',
     required this.dashboard,
     required this.regionalNetworkName,
     required this.more,
     required this.alerts,
     required this.stations,
     required this.weather,
+    this.mapTools = defaultMapToolsTexts,
+    this.pointPopup = defaultPointPopupTexts,
+    this.liveReadingLinks = const [],
+    this.floodLibrary = defaultFloodLibraryTexts,
+    this.rain = defaultRainTexts,
     required this.api,
     required this.mapLayers,
     required this.floodReturnPeriods,

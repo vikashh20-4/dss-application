@@ -70,6 +70,10 @@ class AppColors {
   static const Color markerNormal = Color(0xFF006C49); // green
   static const Color markerModerate = Color(0xFF3C2300); // dark amber
 
+  // --- Forecast location badges (same colours as the web portal) ---
+  static const Color stationDam = Color(0xFF003057); // navy circle
+  static const Color stationGauge = Color(0xFF0E7490); // teal square
+
   /// The empty map canvas colour.
   static const Color mapCanvas = Color(0xFFF5F3F4);
 

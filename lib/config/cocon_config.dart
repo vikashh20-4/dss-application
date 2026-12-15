@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'app_config.dart';
 import '../core/theme/app_colors.dart';
 
@@ -59,6 +60,8 @@ const AppConfig coconConfig = AppConfig(
       'wmsRainfallTiles': '/wms/tiles/{provider}/{layer}/{z}/{x}/{y}.png',
       'wmsLatestTime': '/wms/latest-time',
       'wmsForecast': '/wms/forecast',
+      // Ground elevation along a line (the Ground profile map tool).
+      'terrainProfile': '/terrain/profile',
     },
   ),
   mapLayers: [
@@ -203,10 +206,30 @@ const AppConfig coconConfig = AppConfig(
     ),
   ],
   floodReturnPeriods: [
-    ReturnPeriodConfig(id: 'rp20', title: '20-Year Period', description: 'Low intensity, high frequency', years: 20),
-    ReturnPeriodConfig(id: 'rp50', title: '50-Year Period', description: 'Moderate regional risk level', years: 50),
-    ReturnPeriodConfig(id: 'rp100', title: '100-Year Period', description: 'High intensity planning standard', years: 100),
-    ReturnPeriodConfig(id: 'rp500', title: '500-Year Period', description: 'Extreme event visualization', years: 500),
+    ReturnPeriodConfig(
+      id: 'rp20',
+      title: '20-Year Period',
+      description: 'Low intensity, high frequency',
+      years: 20,
+    ),
+    ReturnPeriodConfig(
+      id: 'rp50',
+      title: '50-Year Period',
+      description: 'Moderate regional risk level',
+      years: 50,
+    ),
+    ReturnPeriodConfig(
+      id: 'rp100',
+      title: '100-Year Period',
+      description: 'High intensity planning standard',
+      years: 100,
+    ),
+    ReturnPeriodConfig(
+      id: 'rp500',
+      title: '500-Year Period',
+      description: 'Extreme event visualization',
+      years: 500,
+    ),
   ],
   theme: ThemeConfig(primary: AppColors.primary, accent: AppColors.accent),
 );

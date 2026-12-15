@@ -1,19 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+
 import '../config/app_config.dart';
 import '../models/geo_shape.dart';
 
 /// Draws GeoJSON area shapes (catchments, soil zones, ...) on the map:
-/// a light fill in the layer's color with a solid outline.
+/// a light fill with a solid outline. The fill is the layer's colour, or each
+/// area's own colour when the layer has a palette (see [MapLayerConfig.palette]).
 class GeoPolygonLayer extends StatelessWidget {
   final MapLayerConfig layer;
   final List<GeoShape> shapes;
 
-  const GeoPolygonLayer({
-    super.key,
-    required this.layer,
-    required this.shapes,
-  });
+  const GeoPolygonLayer({super.key, required this.layer, required this.shapes});
 
   @override
   Widget build(BuildContext context) {
@@ -26,8 +24,14 @@ class GeoPolygonLayer extends StatelessWidget {
           Polygon(
             points: s.outline,
             holePointsList: s.holes.isEmpty ? null : s.holes,
-            color: layer.color.withValues(alpha: 0.16 * layer.opacity),
-            borderColor: layer.color.withValues(alpha: layer.opacity),
+            color: layer
+                .areaColor(s.props)
+                .withValues(alpha: layer.fillOpacity * layer.opacity),
+            // Class layers (hazard, land use, ...) draw each outline in its
+            // own class colour; other layers use the layer colour.
+            borderColor:
+                (layer.classes.isEmpty ? layer.color : layer.areaColor(s.props))
+                    .withValues(alpha: layer.opacity),
             borderStrokeWidth: layer.strokeWidth,
           ),
       ],

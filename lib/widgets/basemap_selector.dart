@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../config/app_config.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_dimens.dart';
@@ -37,13 +39,14 @@ class _BasemapSelectorState extends State<BasemapSelector> {
     final n = 1 << z;
     final x = (((widget.centerLng + 180) / 360) * n).floor().clamp(0, n - 1);
     final latRad = widget.centerLat * math.pi / 180;
-    final y = ((1 -
-                (math.log(math.tan(latRad) + 1 / math.cos(latRad)) / math.pi)) /
-            2 *
-            n)
-        .floor()
-        .clamp(0, n - 1);
+    final y =
+        ((1 - (math.log(math.tan(latRad) + 1 / math.cos(latRad)) / math.pi)) /
+                2 *
+                n)
+            .floor()
+            .clamp(0, n - 1);
     return b.urlTemplate
+        .replaceAll('{s}', b.subdomains.isEmpty ? '' : b.subdomains.first)
         .replaceAll('{z}', '$z')
         .replaceAll('{x}', '$x')
         .replaceAll('{y}', '$y');
@@ -60,8 +63,11 @@ class _BasemapSelectorState extends State<BasemapSelector> {
         width: size,
         height: size,
         color: AppColors.surfaceMuted,
-        child: const Icon(Icons.map_outlined,
-            size: 20, color: AppColors.textSecondary),
+        child: const Icon(
+          Icons.map_outlined,
+          size: 20,
+          color: AppColors.textSecondary,
+        ),
       ),
     );
   }
@@ -95,8 +101,10 @@ class _BasemapSelectorState extends State<BasemapSelector> {
                   child: Text(
                     current.name,
                     textAlign: TextAlign.center,
-                    style: AppTextStyles.label
-                        .copyWith(color: Colors.white, fontSize: 10),
+                    style: AppTextStyles.label.copyWith(
+                      color: Colors.white,
+                      fontSize: 10,
+                    ),
                   ),
                 ),
               ),
@@ -170,8 +178,11 @@ class _BasemapSelectorState extends State<BasemapSelector> {
                       shape: BoxShape.circle,
                     ),
                     padding: const EdgeInsets.all(2),
-                    child: const Icon(Icons.check,
-                        size: 12, color: Colors.white),
+                    child: const Icon(
+                      Icons.check,
+                      size: 12,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
             ],
@@ -204,7 +215,10 @@ class _BasemapSelectorState extends State<BasemapSelector> {
         border: Border.all(color: AppColors.border),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x1A000000), blurRadius: 12, offset: Offset(0, 6)),
+            color: Color(0x1A000000),
+            blurRadius: 12,
+            offset: Offset(0, 6),
+          ),
         ],
       ),
       child: ClipRRect(
